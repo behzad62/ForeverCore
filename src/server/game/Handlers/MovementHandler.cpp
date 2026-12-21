@@ -333,14 +333,11 @@ void WorldSession::HandleMoveWorldportAck()
     if (!player->IsAlive() && player->GetTeleportOptions().HasFlag(TELE_REVIVE_AT_TELEPORT))
         player->ResurrectPlayer(0.5f);
 
-    // resurrect character at enter into instance where his corpse exist after add to map
-    if (mEntry->IsDungeon() && !player->IsAlive())
+    // A dungeon map can have multiple instances. Only the one holding the player's corpse can revive them.
+    if (mEntry->IsDungeon() && !player->IsAlive() && player->GetCorpseLocation().GetMapId() == mEntry->ID && player->GetCorpse())
     {
-        if (player->GetCorpseLocation().GetMapId() == mEntry->ID)
-        {
-            player->ResurrectPlayer(0.5f);
-            player->SpawnCorpseBones();
-        }
+        player->ResurrectPlayer(0.5f);
+        player->SpawnCorpseBones();
     }
 
     if (mEntry->IsDungeon())

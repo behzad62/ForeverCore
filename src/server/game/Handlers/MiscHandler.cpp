@@ -44,6 +44,7 @@
 #include "Language.h"
 #include "Log.h"
 #include "Map.h"
+#include "MapManager.h"
 #include "MiscPackets.h"
 #include "Object.h"
 #include "ObjectAccessor.h"
@@ -712,8 +713,24 @@ void WorldSession::HandleAreaTriggerOpcode(WorldPackets::AreaTrigger::AreaTrigge
         {
             if (player->HasCorpse())
             {
-                // let enter in ghost mode in instance that connected to inner instance with corpse
                 uint32 corpseMap = player->GetCorpseLocation().GetMapId();
+                // When returning directly to a party dungeon, keep the ghost outside if the entry would use another copy.
+                // Instanceable maps do not persist corpses, so an unloaded copy cannot contain this corpse.
+                if (corpseMap == at->Loc.GetMapId())
+                {
+                    if (MapEntry const* entry = sMapStore.LookupEntry(corpseMap); entry && entry->IsNonRaidDungeon())
+                    {
+                        uint32 const instanceId = sMapMgr->FindInstanceIdForPlayer(corpseMap, player);
+                        Map const* instance = instanceId ? sMapMgr->FindMap(corpseMap, instanceId) : nullptr;
+                        if (!instance || !instance->GetCorpseByPlayer(player->GetGUID()))
+                        {
+                            SendPacket(WorldPackets::AreaTrigger::AreaTriggerNoCorpse().Write());
+                            return;
+                        }
+                    }
+                }
+
+                // Ghosts can pass through a parent instance on their way to the corpse.
                 do
                 {
                     if (corpseMap == at->Loc.GetMapId())
